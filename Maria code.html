@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema Oficial do Date v2.0</title>
+  
+  <!-- Tailwind CSS para o Design -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React, ReactDOM e Babel -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <!-- Framer Motion para as Animações -->
+  <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Poppins:wght@400;600;700;800&display=swap');
+
+    body {
+      margin: 0;
+      background-color: #0A0505;
+      color: #ffffff;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      cursor: crosshair;
+    }
+
+    h1, h2, h3, h4, h5, h6 { font-family: 'Poppins', sans-serif; }
+
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: #0A0505; }
+    ::-webkit-scrollbar-thumb { background: #4a1520; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #f43f5e; }
+
+    .glass {
+      background: rgba(30, 15, 18, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(244, 63, 94, 0.2);
+      box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+    }
+    
+    .glass-strong {
+      background: rgba(45, 10, 15, 0.95);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(244, 63, 94, 0.4);
+      box-shadow: 0 10px 40px rgba(244, 63, 94, 0.1);
+    }
+
+    .scanner-line {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 3px;
+      background: #f43f5e;
+      box-shadow: 0 0 20px 5px rgba(244, 63, 94, 0.6);
+      animation: scan 2s ease-in-out infinite alternate;
+    }
+
+    @keyframes scan {
+      0% { top: 0%; opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      100% { top: 100%; opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Onde o site vai ser renderizado -->
+  <div id="root"></div>
+
+  <!-- CÓDIGO DA APLICAÇÃO -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+    
+    // SISTEMA ANTI-TRAVAMENTO: Se a biblioteca de animação falhar, o site continua funcionando!
+    const MotionLib = window.Motion || window.framerMotion;
+    const SafeFallback = ({initial, animate, exit, transition, ...props}) => <div {...props} />;
+    
+    const motion = MotionLib ? MotionLib.motion : { div: SafeFallback, p: SafeFallback, button: SafeFallback };
+    const AnimatePresence = MotionLib ? MotionLib.AnimatePresence : ({children}) => <React.Fragment>{children}</React.Fragment>;
+
+    // --- ÍCONES ---
+    const Heart = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>;
+    const Wine = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 22h8"/><path d="M7 10h10"/><path d="M12 15v7"/><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z"/></svg>;
+    const Flame = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>;
+    const Tent = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/></svg>;
+    const Coffee = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg>;
+    const CupSoda = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 8 1.75 12.28A2 2 0 0 0 9.72 22h4.56a2 2 0 0 0 1.97-1.72L18 8"/><path d="M5 8h14"/><path d="M7 15a6.47 6.47 0 0 1 5 2 6.47 6.47 0 0 0 5-2"/><path d="m12 8 1-6h2"/></svg>;
+    const Music = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>;
+    const AlertCircle = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>;
+    const CheckCircle2 = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>;
+    const XCircle = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" x2="9" y1="9" y2="15"/><line x1="9" x2="15" y1="9" y2="15"/></svg>;
+    const ScanFace = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg>;
+    const ArrowRight = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>;
+    const ArrowLeft = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>;
+    const Save = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>;
+    const Volume2 = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>;
+    const VolumeX = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" x2="17" y1="9" y2="15"/><line x1="17" x2="23" y1="9" y2="15"/></svg>;
+    const Gift = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>;
+    const CalendarHeart = ({size=24, className=""}) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"/><path d="M3 10h18"/><path d="M21.29 14.7a2.43 2.43 0 0 0-2.65-.52c-.3.12-.57.3-.8.53l-.34.34-.35-.34a2.43 2.43 0 0 0-2.65-.53c-.3.12-.56.3-.79.53-.95.94-1 2.53.2 3.74L17.5 22l3.6-3.55c1.2-1.21 1.14-2.8.19-3.74Z"/></svg>;
+
+    // Música romântica Lofi Royalty Free
+    const BGM_URL = "https://cdn.pixabay.com/audio/2022/05/27/audio_1808fbf07a.mp3";
+
+    const BackgroundEffects = () => {
+      const [particles, setParticles] = useState([]);
+
+      useEffect(() => {
+        const newParticles = Array.from({ length: 70 }).map((_, i) => {
+          const isHeart = Math.random() > 0.1;
+          const colors = ['text-rose-500', 'text-red-500', 'text-pink-600', 'text-red-600'];
+          const color = colors[Math.floor(Math.random() * colors.length)];
+          return {
+            id: i, x: Math.random() * 100, y: Math.random() * 100,
+            size: Math.random() * 8 + 4, duration: Math.random() * 15 + 8,
+            delay: Math.random() * 5, isHeart, color
+          };
+        });
+        setParticles(newParticles);
+      }, []);
+
+      return (
+        <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#0A0505]">
+          {particles.map((p) => (
+            <motion.div
+              key={p.id}
+              initial={{ opacity: 0, y: `${p.y + 20}vh`, x: `${p.x}vw`, scale: 0 }}
+              animate={{ opacity: [0, 0.4, 0], y: [`${p.y + 20}vh`, `${p.y - 30}vh`], scale: [0, 1, 0.5] }}
+              transition={{ duration: p.duration, repeat: Infinity, delay: p.delay, ease: "linear" }}
+              className="absolute" style={{ width: p.size, height: p.size }}
+            >
+              {p.isHeart ? (
+                <Heart size={p.size * 3} className={`${p.color} fill-current opacity-30`} />
+              ) : (
+                <div className={`w-full h-full bg-rose-500 rounded-full blur-[2px] opacity-20 shadow-[0_0_15px_#f43f5e]`} />
+              )}
+            </motion.div>
+          ))}
+        </div>
+      );
+    };
+
+    const useToast = () => {
+      const [toasts, setToasts] = useState([]);
+      const addToast = (message, type = 'info') => {
+        const id = Date.now();
+        setToasts((prev) => [...prev, { id, message, type }]);
+        setTimeout(() => removeToast(id), 4000);
+      };
+      const removeToast = (id) => setToasts((prev) => prev.filter((t) => t.id !== id));
+
+      const ToastContainer = () => (
+        <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none">
+          <AnimatePresence>
+            {toasts.map((toast) => (
+              <motion.div
+                key={toast.id}
+                initial={{ opacity: 0, y: 50, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
+                className={`glass-strong px-5 py-4 rounded-xl flex items-center gap-3 shadow-2xl border-l-4 ${
+                  toast.type === 'error' ? 'border-l-red-500 text-white' :
+                  toast.type === 'success' ? 'border-l-green-500 text-white' :
+                  'border-l-rose-500 text-white'
+                }`}
+              >
+                {toast.type === 'success' && <CheckCircle2 size={20} className="text-green-400" />}
+                {toast.type === 'error' && <XCircle size={20} className="text-red-400" />}
+                {toast.type === 'info' && <AlertCircle size={20} className="text-rose-400" />}
+                <span className="text-sm font-semibold tracking-wide">{toast.message}</span>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      );
+      return { addToast, ToastContainer };
+    };
+
+    const initialData = {
+      bebidas: [], outraBebida: '', petiscos: [], outroPetisco: '', jantar: '', outroJantar: '',
+      playlist: [], artista: '', musica: '', clima: '', posDate: '', momento: '', amor: 100
+    };
+
+    const App = () => {
+      const [globalStep, setGlobalStep] = useState(0); 
+      const { addToast, ToastContainer } = useToast();
+      
+      const audioRef = useRef(null);
+      const [isMuted, setIsMuted] = useState(false);
+      const [dateData, setDateData] = useState(initialData);
+
+      useEffect(() => {
+        try {
+          const saved = localStorage.getItem('oficialDateData_final');
+          if (saved) setDateData(JSON.parse(saved));
+        } catch(e) {}
+      }, []);
+
+      const saveData = (data) => {
+        setDateData(data);
+        try {
+          localStorage.setItem('oficialDateData_final', JSON.stringify(data));
+        } catch(e) {}
+      };
+
+      const startExperience = () => {
+        if (audioRef.current) {
+          audioRef.current.volume = 0.4;
+          audioRef.current.play().catch(e => console.log("Áudio bloqueado pelo navegador:", e));
+        }
+        setGlobalStep(1);
+      };
+
+      const toggleMute = () => {
+        if (audioRef.current) {
+          audioRef.current.muted = !isMuted;
+          setIsMuted(!isMuted);
+        }
+      };
+
+      return (
+        <div className="min-h-screen flex flex-col relative items-center justify-center p-4">
+          <BackgroundEffects />
+          <ToastContainer />
+          
+          <audio ref={audioRef} src={BGM_URL} loop />
+
+          {globalStep > 0 && (
+            <button onClick={toggleMute} className="fixed top-6 right-6 z-50 glass p-3 rounded-full hover:bg-rose-500/20 transition-colors">
+              {isMuted ? <VolumeX className="text-gray-400" size={24}/> : <Volume2 className="text-rose-400" size={24}/>}
+            </button>
+          )}
+
+          <main className="w-full max-w-2xl relative z-10 pb-20 pt-10">
+            <AnimatePresence mode="wait">
+              {globalStep === 0 && <ScreenInicio key="inicio" onNext={startExperience} />}
+              {globalStep === 1 && <ScreenScanner key="scanner" onNext={() => setGlobalStep(2)} />}
+              {globalStep === 2 && <ScreenProtocolo key="protocolo" onNext={() => setGlobalStep(3)} />}
+              {globalStep === 3 && (
+                <ScreenPersonalizar key="personalizar" data={dateData} 
+                  onSave={(data) => { saveData(data); addToast("Configurações sincronizadas com o coração da desenvolvedora.", "success"); setGlobalStep(4); }} 
+                  addToast={addToast} />
+              )}
+              {globalStep === 4 && <ScreenCentral key="central" data={dateData} addToast={addToast} />}
+            </AnimatePresence>
+          </main>
+          <DevPanel />
+        </div>
+      );
+    };
+
+    const ScreenInicio = ({ onNext }) => (
+      <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, y: -20 }} className="text-center space-y-16 mt-10">
+        <div className="space-y-4 relative">
+          <Heart className="absolute -top-16 left-1/2 -translate-x-1/2 w-32 h-32 text-rose-500/20 fill-rose-500/20 animate-pulse" />
+          <h1 className="text-5xl md:text-7xl font-extrabold bg-clip-text text-transparent bg-gradient-to-b from-white via-rose-100 to-rose-400 drop-shadow-[0_4px_15px_rgba(244,63,94,0.4)] relative z-10">
+            Sistema Oficial <br/> do Date v2.0
+          </h1>
+        </div>
+        <button onClick={onNext} className="px-10 py-5 rounded-full text-xl font-bold text-white shadow-[0_0_30px_rgba(244,63,94,0.6)] transition-all hover:scale-105 hover:shadow-[0_0_50px_rgba(244,63,94,0.9)] flex items-center gap-3 mx-auto border-2 border-rose-400 bg-gradient-to-r from-rose-600 to-red-600">
+          <ScanFace className="text-white animate-pulse" size={28} /> Detectar Usuário
+        </button>
+      </motion.div>
+    );
+
+    const ScreenScanner = ({ onNext }) => {
+      const [scanned, setScanned] = useState(false);
+      useEffect(() => { const timer = setTimeout(() => setScanned(true), 3500); return () => clearTimeout(timer); }, []);
+      return (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col items-center justify-center space-y-12 mt-10">
+          <div className="relative w-64 h-64 border-4 border-rose-500/40 rounded-[2rem] overflow-hidden glass-strong flex items-center justify-center shadow-[0_0_50px_rgba(244,63,94,0.3)]">
+            {!scanned ? (
+              <React.Fragment>
+                <div className="scanner-line" />
+                <ScanFace size={90} className="text-rose-400/80 animate-pulse" />
+                <p className="absolute bottom-6 text-sm font-bold text-rose-200 animate-pulse">Escaneando beleza extrema...</p>
+              </React.Fragment>
+            ) : (
+              <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="flex flex-col items-center">
+                <Heart size={70} className="text-rose-500 fill-rose-500 animate-bounce mb-3" />
+                <p className="font-extrabold text-2xl text-white drop-shadow-md">Match Perfeito 🔥</p>
+              </motion.div>
+            )}
+          </div>
+          <div className="h-24">
+            {scanned && (
+              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="text-center space-y-6">
+                <h2 className="text-3xl font-bold text-white">Usuária detectada: <span className="text-rose-400">Maria ❤️</span></h2>
+                <button onClick={onNext} className="px-8 py-4 bg-gradient-to-r from-rose-500 to-red-500 rounded-full font-bold text-white text-lg hover:scale-105 transition-transform flex items-center gap-2 mx-auto shadow-lg shadow-rose-500/50">
+                  Continuar Protocolo <ArrowRight size={20} />
+                </button>
+              </motion.div>
+            )}
+          </div>
+        </motion.div>
+      );
+    };
+
+    const ScreenProtocolo = ({ onNext }) => (
+      <motion.div initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -50 }} className="glass-strong p-8 md:p-12 rounded-[2rem] w-full mt-4">
+        <h2 className="text-3xl md:text-4xl font-extrabold mb-10 text-center text-rose-400 drop-shadow-md">Termos do Protocolo</h2>
+        <div className="space-y-5 mb-12">
+          <p className="text-base text-rose-100/70 font-medium mb-4">Você concorda expressamente em:</p>
+          {[ "Receber muitos cheirinhos e beijinhos", "Dança do nosso jeitinho", 'Ouvir "eu te amo" mil trozentas vezes', "Me aguentar pelo resto da vida" ].map((texto, i) => (
+            <label key={i} className="flex items-center gap-5 cursor-pointer glass p-5 rounded-2xl hover:bg-rose-500/10 transition-colors border border-white/5">
+              <input type="checkbox" defaultChecked className="accent-rose-500 w-6 h-6 pointer-events-none" readOnly/> 
+              <span className="font-semibold text-lg text-white">{texto}</span>
+            </label>
+          ))}
+        </div>
+        <button onClick={onNext} className="w-full py-5 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 rounded-2xl font-bold text-xl text-white transition-colors shadow-[0_0_20px_rgba(244,63,94,0.5)]">
+          Aceito os termos com prazer hihi😏
+        </button>
+      </motion.div>
+    );
+
+    const ScreenPersonalizar = ({ data, onSave, addToast }) => {
+      const [step, setStep] = useState(0); 
+      const [localData, setLocalData] = useState(data);
+
+      const handleNext = () => setStep(s => s + 1);
+      const handlePrev = () => setStep(s => s - 1);
+
+      const toggleArr = (field, item) => {
+        setLocalData(prev => {
+          const arr = prev[field];
+          if (arr.includes(item)) return { ...prev, [field]: arr.filter(i => i !== item) };
+          return { ...prev, [field]: [...arr, item] };
+        });
+      };
+
+      const handleLoveChange = (e) => {
+        const val = parseInt(e.target.value);
+        if (val < 100) {
+          addToast("Valor mínimo aceito: 100%. (Tenta de novo bobinha)", "error");
+          setLocalData(prev => ({ ...prev, amor: 100 }));
+        } else {
+          setLocalData(prev => ({ ...prev, amor: val }));
+        }
+      };
+
+      const WizardHeader = () => (
+        <div className="text-center mb-10">
+          <h2 className="text-3xl md:text-4xl font-extrabold text-white">Monte nosso date perfeito</h2>
+          <p className="text-rose-300 mt-2 font-semibold text-lg tracking-wide">Você escolhe. Eu executo.</p>
+        </div>
+      );
+
+      const Navigation = ({ showPrev = true, isLast = false }) => (
+        <div className="flex justify-between mt-12 pt-8 border-t border-rose-500/30">
+          {showPrev ? <button onClick={handlePrev} className="p-4 glass rounded-full hover:bg-rose-500/20 transition-colors text-white"><ArrowLeft size={24}/></button> : <div />}
+          {!isLast ? (
+            <button onClick={handleNext} className="px-8 py-4 bg-white text-rose-600 font-extrabold text-lg rounded-full hover:bg-rose-100 transition-colors flex items-center gap-2 shadow-[0_0_20px_rgba(255,255,255,0.2)]">Próximo <ArrowRight size={20}/></button>
+          ) : (
+            <button onClick={() => onSave(localData)} className="px-8 py-4 bg-gradient-to-r from-rose-500 to-red-600 text-white font-extrabold text-lg rounded-full shadow-[0_0_30px_rgba(244,63,94,0.6)] hover:scale-105 transition-transform flex items-center gap-2"><Save size={20}/> Salvar configurações</button>
+          )}
+        </div>
+      );
+
+      const renderStepContent = () => {
+        switch(step) {
+          case 0: return (
+            <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="space-y-8 py-6">
+              <div className="flex justify-center mb-6">
+                <div className="glass-strong px-8 py-4 rounded-full flex items-center gap-3 border-2 border-rose-500/50 shadow-[0_0_20px_rgba(244,63,94,0.3)]">
+                  <CalendarHeart className="text-rose-400" size={28} />
+                  <span className="text-xl font-extrabold text-white tracking-wide">11 de Julho</span>
+                </div>
+              </div>
+              <p className="text-center text-rose-100 text-lg font-medium">Resumo visual do nosso date:</p>
+              <div className="grid grid-cols-3 gap-4 md:gap-6">
+                <div className="glass p-6 rounded-3xl flex flex-col items-center gap-4 border border-rose-500/20"><Flame className="text-orange-400" size={40}/> <span className="font-bold text-white">Lareira</span></div>
+                <div className="glass p-6 rounded-3xl flex flex-col items-center gap-4 border border-rose-500/20"><Tent className="text-amber-500" size={40}/> <span className="font-bold text-white">Barraca (Não é cabana)</span></div>
+                <div className="glass p-6 rounded-3xl flex flex-col items-center gap-4 border border-rose-500/20"><Wine className="text-rose-500" size={40}/> <span className="font-bold text-white">Vinho</span></div>
+              </div>
+              <div className="flex justify-center mt-12">
+                <button onClick={handleNext} className="w-full py-5 bg-gradient-to-r from-rose-500 to-red-500 text-white rounded-2xl font-extrabold text-xl hover:shadow-[0_0_30px_rgba(244,63,94,0.6)] transition-all">Começar personalização</button>
+              </div>
+            </motion.div>
+          );
+          case 1: return (
+            <motion.div initial={{opacity:0, x:20}} animate={{opacity:1, x:0}} exit={{opacity:0, x:-20}} className="space-y-6">
+              <h3 className="text-2xl font-bold text-center text-rose-400 uppercase tracking-widest text-sm mb-6">Seção 1: Bebidas</h3>
+              <div className="grid grid-cols-2 gap-4">
+                {[ {l:'Suco de uva s/ alcool vulgo vinho', i:Wine}, {l:'Refrigerantes ex(r)óticos', i:CupSoda}, {l:'Suco', i:CupSoda}, {l:'Café', i:Coffee}, {l:'Choc. Quente', i:Coffee}, {l:'Água', i:CupSoda}].map(opt => {
+                   const active = localData.bebidas.includes(opt.l);
+                   return (
+                    <button key={opt.l} onClick={() => toggleArr('bebidas', opt.l)} className={`p-5 rounded-2xl flex items-center justify-center gap-3 transition-all font-bold text-lg ${active ? 'bg-rose-500/30 border-2 border-rose-500 text-white shadow-[0_0_15px_rgba(244,63,94,0.4)]' : 'glass hover:bg-rose-500/10 text-gray-300 border-2 border-transparent'}`}><opt.i size={20} className={active ? "text-rose-300" : "text-gray-400"}/> {opt.l}</button>
+                   )
+                })}
+              </div>
+              <input type="text" placeholder="Outra bebida? Digite aqui..." className="w-full bg-[#0A0505] border-2 border-rose-500/30 rounded-2xl p-5 text-white font-medium focus:outline-none focus:border-rose-400 transition-colors mt-6 placeholder:text-gray-600 text-lg" value={localData.outraBebida} onChange={e => setLocalData({...localData, outraBebida: e.target.value})} />
+              <Navigation showPrev={true} />
+            </motion.div>
+          );
+          case 2: return (
+            <motion.div initial={{opacity:0, x:20}} animate={{opacity:1, x:0}} exit={{opacity:0, x:-20}} className="space-y-6">
+              <h3 className="text-2xl font-bold text-center text-rose-400 uppercase tracking-widest text-sm mb-6">Seção 2: Petiscos</h3>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                {['founde fude', 'Moranguetes 🍓', 'Chocolate 🍫', 'Uvas verdes🍇', 'Pipoca 🍿', 'Salgadinhos', 'Pates', 'Amendoim'].map(opt => {
+                   const active = localData.petiscos.includes(opt);
+                   return (
+                    <button key={opt} onClick={() => toggleArr('petiscos', opt)} className={`p-4 rounded-2xl transition-all text-base font-bold ${active ? 'bg-rose-500/30 border-2 border-rose-500 text-white shadow-[0_0_15px_rgba(244,63,94,0.4)]' : 'glass hover:bg-rose-500/10 text-gray-300 border-2 border-transparent'}`}>{opt}</button>
+                   )
+                })}
+              </div>
+              <input type="text" placeholder="Faltou algo?..." className="w-full bg-[#0A0505] border-2 border-rose-500/30 rounded-2xl p-5 text-white font-medium focus:outline-none focus:border-rose-400 transition-colors mt-6 placeholder:text-gray-600 text-lg" value={localData.outroPetisco} onChange={e => setLocalData({...localData, outroPetisco: e.target.value})} />
+              <Navigation />
+            </motion.div>
+          );
+          case 3: return (
+            <motion.div initial={{opacity:0, x:20}} animate={{opacity:1, x:0}} exit={{opacity:0, x:-20}} className="space-y-6">
+              <h3 className="text-2xl font-bold text-center text-rose-400 uppercase tracking-widest text-sm mb-8">Seção 3: Jantar Ideal</h3>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                {['Pizza caseira 🍕', 'Hambúrguere 🍔', 'Carninha 🥩', 'AMassa 🍝', 'Lanche da Mari do X 🥪', 'Algo leve 🥗'].map(opt => (
+                   <button key={opt} onClick={() => setLocalData({...localData, jantar: opt})} className={`p-5 rounded-2xl transition-all font-bold text-lg ${localData.jantar === opt ? 'bg-rose-600 text-white shadow-[0_0_20px_rgba(244,63,94,0.6)] border-2 border-rose-400' : 'glass hover:bg-rose-500/10 text-gray-300 border-2 border-transparent'}`}>{opt}</button>
+                ))}
+              </div>
+              <input type="text" placeholder="Se for outra coisa, escreve aqui..." className="w-full bg-[#0A0505] border-2 border-rose-500/30 rounded-2xl p-5 text-white font-medium focus:outline-none focus:border-rose-400 transition-colors mt-6 placeholder:text-gray-600 text-lg" value={localData.outroJantar} onChange={e => setLocalData({...localData, outroJantar: e.target.value})} />
+              <Navigation />
+            </motion.div>
+          );
+          case 4: return (
+            <motion.div initial={{opacity:0, x:20}} animate={{opacity:1, x:0}} exit={{opacity:0, x:-20}} className="space-y-6">
+              <h3 className="text-2xl font-bold text-center text-rose-400 uppercase tracking-widest text-sm mb-6">Seção 4: Playlist</h3>
+              <div className="grid grid-cols-2 gap-4 mb-8">
+                {['MPB', 'Sertanejo', 'Pop', 'Internacional', 'Rock', 'Lo-fi', 'Acústico', 'Meu amorzinho vai monta e eu vou escutar'].map(opt => {
+                   const active = localData.playlist.includes(opt);
+                   return (
+                    <button key={opt} onClick={() => toggleArr('playlist', opt)} className={`p-4 rounded-2xl flex items-center justify-center gap-2 transition-all font-bold text-base ${active ? 'bg-rose-500/30 border-2 border-rose-500 text-white shadow-[0_0_15px_rgba(244,63,94,0.4)]' : 'glass hover:bg-rose-500/10 text-gray-300 border-2 border-transparent'}`}><Music size={18} className={active ? 'text-rose-300' : 'text-gray-500'}/> {opt}</button>
+                   )
+                })}
+              </div>
+              <div className="space-y-4">
+                 <input type="text" placeholder="Cantor(a) favorito" className="w-full bg-[#0A0505] border-2 border-rose-500/30 rounded-2xl p-5 text-white font-medium focus:outline-none focus:border-rose-400 placeholder:text-gray-600 text-lg" value={localData.artista} onChange={e => setLocalData({...localData, artista: e.target.value})} />
+                 <input type="text" placeholder="Aquela música que não pode faltar" className="w-full bg-[#0A0505] border-2 border-rose-500/30 rounded-2xl p-5 text-white font-medium focus:outline-none focus:border-rose-400 placeholder:text-gray-600 text-lg" value={localData.musica} onChange={e => setLocalData({...localData, musica: e.target.value})} />
+              </div>
+              <Navigation />
+            </motion.div>
+          );
+          case 5: return (
+            <motion.div initial={{opacity:0, x:20}} animate={{opacity:1, x:0}} exit={{opacity:0, x:-20}} className="space-y-6">
+              <h3 className="text-2xl font-bold text-center text-rose-400 uppercase tracking-widest text-sm mb-6">Seção 5: Clima da Noite</h3>
+              <div className="flex flex-col gap-4">
+                {['❤️ Boiolice', '😂 Muitas risadas e piadocas', '🫶 Conversas profundas', '🔥 Aconchegante nos seus peitos', '✨ Um pouco de tudo'].map(opt => (
+                   <button key={opt} onClick={() => setLocalData({...localData, clima: opt})} className={`p-6 rounded-2xl transition-all text-left font-bold text-lg ${localData.clima === opt ? 'bg-rose-600/30 border-2 border-rose-400 text-white shadow-[0_0_20px_rgba(244,63,94,0.4)]' : 'glass hover:bg-rose-500/10 text-gray-300 border-2 border-transparent'}`}>{opt}</button>
+                ))}
+              </div>
+              <Navigation />
+            </motion.div>
+          );
+          case 6: return ( 
+            <motion.div initial={{opacity:0, x:20}} animate={{opacity:1, x:0}} exit={{opacity:0, x:-20}} className="space-y-6">
+              <h3 className="text-2xl font-bold text-center text-rose-500 uppercase tracking-widest text-sm mb-4 drop-shadow-[0_0_8px_#f43f5e]">Seção 6: O Pós-Date 🔥</h3>
+              <div className="flex flex-col gap-4 mt-6">
+                {['Dormir de conchinha até amanhã 🛌', 'Sessão interminável beijinhos do amorzinho 💋', 'Massagem relaxante (com final feliz) 💆‍♀️', 'Avançar todos os sinais pique toretto', 'Censurado pelo sistema 🔞'].map(opt => (
+                   <button key={opt} onClick={() => setLocalData({...localData, posDate: opt})} className={`p-6 rounded-2xl transition-all text-left font-bold text-lg ${localData.posDate === opt ? 'bg-gradient-to-r from-rose-600 to-red-600 border-2 border-rose-400 text-white shadow-[0_0_25px_rgba(244,63,94,0.5)]' : 'glass hover:bg-rose-500/20 text-gray-300 border-2 border-transparent'}`}>{opt}</button>
+                ))}
+              </div>
+              <Navigation />
+            </motion.div>
+          );
+          case 7: return (
+            <motion.div initial={{opacity:0, x:20}} animate={{opacity:1, x:0}} exit={{opacity:0, x:-20}} className="space-y-6">
+              <h3 className="text-2xl font-bold text-center text-rose-400 uppercase tracking-widest text-sm mb-6">Seção 7: Momento Perfeito</h3>
+              <p className="text-rose-300 font-bold mb-6 italic text-xl">"O que eu mais gostaria de fazer nessa noite seria..."</p>
+              <textarea rows={5} className="w-full bg-[#0A0505] border-2 border-rose-500/40 rounded-2xl p-6 text-white font-medium focus:outline-none focus:border-rose-400 resize-none placeholder:text-gray-600 text-lg shadow-inner" value={localData.momento} onChange={e => setLocalData({...localData, momento: e.target.value})} placeholder="Escreva aqui seu desejo..." />
+              <Navigation />
+            </motion.div>
+          );
+          case 8: return (
+            <motion.div initial={{opacity:0, x:20}} animate={{opacity:1, x:0}} exit={{opacity:0, x:-20}} className="space-y-6">
+              <h3 className="text-2xl font-bold text-center text-rose-400 uppercase tracking-widest text-sm mb-6">Seção 8: Medidor de Amor</h3>
+              <div className="glass-strong p-10 rounded-[2rem] text-center my-12 border-2 border-rose-500/40 shadow-[0_0_40px_rgba(244,63,94,0.3)] bg-[#1a0a0d]">
+                <Heart size={64} className="mx-auto text-rose-500 fill-rose-500 mb-8 animate-pulse drop-shadow-[0_0_15px_#f43f5e]" />
+                <div className="flex items-center gap-5 mb-8">
+                  <span className="text-lg font-bold text-gray-500">0%</span>
+                  <input type="range" min="0" max="1000" step="25" value={localData.amor} onChange={handleLoveChange} className="w-full accent-rose-500 h-4 bg-rose-900/30 rounded-lg appearance-none cursor-pointer" />
+                  <span className="text-2xl font-black text-rose-400 drop-shadow-md">{localData.amor}%</span>
+                </div>
+                <div className="flex justify-between text-sm font-bold text-gray-500 px-2">
+                  <span>25%</span><span>50%</span><span>75%</span><span>100%</span><span className="text-rose-400">1000%</span>
+                </div>
+              </div>
+              <Navigation isLast={true} />
+            </motion.div>
+          );
+          default: return null;
+        }
+      };
+
+      return (
+        <div className="glass-strong p-6 md:p-12 rounded-[2.5rem] w-full min-h-[60vh] flex flex-col mt-4">
+          {step > 0 && <WizardHeader />}
+          <div className="flex-1"><AnimatePresence mode="wait">{renderStepContent()}</AnimatePresence></div>
+        </div>
+      );
+    };
+
+    const ScreenCentral = ({ data, addToast }) => {
+      const [fofura, setFofura] = useState(0);
+      const fofuraScale = [0, 10, 35, 70, 300, 999999];
+      const [fofuraIndex, setFofuraIndex] = useState(0);
+      const [roletaSorteada, setRoletaSorteada] = useState(null);
+      const premios = ["Vale 1 Massagem Completa", "Vale 1 Beijão onde quiser", "Vale escolher a posição... do colchão 😏", "Vale 1 Desejo sem limites", "Vale ficar por cima... da coberta 🛌"];
+
+      const rodarRoleta = () => {
+        if (roletaSorteada) return;
+        let counter = 0;
+        const interval = setInterval(() => {
+          setRoletaSorteada(premios[Math.floor(Math.random() * premios.length)]);
+          counter++;
+          if (counter > 20) {
+            clearInterval(interval);
+            addToast("Prêmio resgatado com sucesso! Guarde para usar na hora certa.", "success");
+          }
+        }, 100);
+      };
+
+      const handleFofura = () => {
+        if (fofuraIndex < fofuraScale.length - 1) {
+          setFofuraIndex(prev => prev + 1);
+          setFofura(fofuraScale[fofuraIndex + 1]);
+        }
+      };
+
+      const InfoCard = ({ label, value }) => (
+        <div className="glass p-6 rounded-3xl flex flex-col h-full border border-rose-500/20 hover:bg-rose-500/5 transition-colors">
+          <span className="text-xs text-rose-300 uppercase tracking-widest font-extrabold mb-3">{label}</span>
+          <div className="text-white font-bold text-lg leading-snug">{value || <span className="text-gray-500 italic font-medium">Não especificado</span>}</div>
+        </div>
+      );
+
+      return (
+        <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} className="space-y-12 w-full pb-20 mt-4">
+          <div className="text-center space-y-4">
+            <h1 className="text-4xl md:text-5xl font-extrabold bg-clip-text text-transparent bg-gradient-to-b from-white to-rose-400 drop-shadow-[0_0_15px_rgba(244,63,94,0.4)]">Central do Date</h1>
+            <p className="text-rose-200 font-semibold text-lg flex items-center justify-center gap-2">
+              <CalendarHeart size={20} className="text-rose-400" /> 11 de Julho — O roteiro perfeito.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <InfoCard label="Bebidas" value={[...data.bebidas, data.outraBebida].filter(Boolean).join(' • ')} />
+            <InfoCard label="Petiscos" value={[...data.petiscos, data.outroPetisco].filter(Boolean).join(' • ')} />
+            <InfoCard label="Jantar" value={data.outroJantar || data.jantar} />
+            <InfoCard label="Clima da Noite" value={data.clima} />
+            <InfoCard label="Playlist" value={<div className="space-y-2"><p className="text-base">{data.playlist.join(' • ')}</p>{data.artista && <p className="text-sm text-gray-400 font-medium">Artista: <span className="text-white">{data.artista}</span></p>}{data.musica && <p className="text-sm text-gray-400 font-medium">Música: <span className="text-white">{data.musica}</span></p>}</div>} />
+            <InfoCard label="O Pós-Date 🔥" value={<span className="text-rose-400 font-extrabold">{data.posDate}</span>} />
+            <div className="md:col-span-2"><InfoCard label="O Momento Perfeito" value={<span className="italic text-xl text-rose-50">"{data.momento}"</span>} /></div>
+          </div>
+
+          <div className="glass-strong p-10 rounded-[3rem] text-center mt-16 border-2 border-rose-500/40 shadow-[0_0_40px_rgba(244,63,94,0.2)] bg-[#1a0a0d]">
+             <h3 className="text-3xl font-extrabold mb-4 text-white flex items-center justify-center gap-3"><Gift className="text-rose-500" size={32} /> Resgatar Prêmio</h3>
+             <p className="text-base text-rose-200/80 mb-10 font-medium">Rolete e ganhe um vale especial para cobrar durante o date.</p>
+             <div className="h-32 bg-[#0A0505] border-2 border-rose-500/30 rounded-3xl flex items-center justify-center mb-8 overflow-hidden relative shadow-inner">
+                <AnimatePresence mode="popLayout">
+                  {roletaSorteada ? (
+                    <motion.p key={roletaSorteada} initial={{y:30, opacity:0}} animate={{y:0, opacity:1}} exit={{y:-30, opacity:0}} className="text-2xl md:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-rose-400 to-white drop-shadow-md px-4">{roletaSorteada}</motion.p>
+                  ) : <p className="text-gray-600 font-mono text-2xl font-bold tracking-[0.5em]">??????</p>}
+                </AnimatePresence>
+             </div>
+             {!roletaSorteada && <button onClick={rodarRoleta} className="bg-gradient-to-r from-rose-600 to-red-600 text-white px-12 py-5 rounded-full font-extrabold text-xl transition-all shadow-[0_0_30px_rgba(244,63,94,0.6)] hover:scale-105">Girar Roleta 🔥</button>}
+          </div>
+
+          <div className="glass p-10 rounded-[3rem] text-center border-2 border-white/10 relative overflow-hidden mt-12 bg-gradient-to-b from-transparent to-rose-900/10">
+            <h3 className="text-3xl font-extrabold mb-8 text-white tracking-wide">Detector de Lindeza</h3>
+            <motion.div animate={{ scale: 1 + (fofuraIndex * 0.1) }} className="text-7xl md:text-8xl font-black text-transparent bg-clip-text bg-gradient-to-b from-white to-rose-500 mb-10 h-32 flex items-center justify-center drop-shadow-[0_10px_20px_rgba(244,63,94,0.5)] relative z-10">{fofura}%</motion.div>
+            {fofuraIndex === fofuraScale.length - 1 ? (
+              <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-red-900/80 border-2 border-red-500 p-6 rounded-2xl inline-block relative z-10 shadow-[0_0_30px_rgba(255,0,0,0.5)]">
+                 <p className="text-white font-black uppercase tracking-widest text-lg mb-2 flex items-center justify-center gap-2"><AlertCircle/> ALERTA DO SISTEMA</p>
+                 <p className="text-rose-100 font-bold text-lg">Nível de lindeza acima do suportado pelos servidores.</p>
+              </motion.div>
+            ) : <button onClick={handleFofura} className="bg-white text-rose-900 hover:bg-rose-100 px-12 py-5 rounded-full font-extrabold text-xl transition-all shadow-[0_0_30px_rgba(255,255,255,0.3)] hover:scale-105 relative z-10">Executar análise</button>}
+          </div>
+        </motion.div>
+      );
+    };
+
+    const DevPanel = () => {
+      const [open, setOpen] = useState(false);
+      return (
+        <React.Fragment>
+          <button onClick={() => setOpen(true)} className="fixed bottom-0 right-0 w-16 h-16 opacity-0 hover:opacity-10 transition-opacity z-50 cursor-crosshair bg-white" title="Painel do Desenvolvedor" />
+          <AnimatePresence>
+            {open && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+                <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="bg-[#0f0507] border-2 border-rose-500/50 rounded-2xl p-8 w-full max-w-lg font-mono text-base relative shadow-[0_0_50px_rgba(244,63,94,0.3)] text-left">
+                  <button onClick={() => setOpen(false)} className="absolute top-5 right-5 text-gray-500 hover:text-white"><XCircle size={24} /></button>
+                  <div className="flex items-center gap-3 mb-8 text-rose-500 border-b border-rose-500/30 pb-5"><AlertCircle size={24} /> <span className="font-bold text-lg">===== LOG DO SISTEMA =====</span></div>
+                  <div className="space-y-5 text-gray-300 font-medium">
+                    <div className="flex justify-between"><span className="text-gray-500">Usuária Ativa:</span> <span className="text-rose-400 font-bold">Maria ❤️</span></div>
+                    <div className="flex justify-between"><span className="text-gray-500">Nível de beleza:</span> <span className="text-white font-bold">∞</span></div>
+                    <div className="flex justify-between"><span className="text-gray-500">Temperatura local:</span> <span className="text-orange-400 font-bold">Pegando fogo 🔥</span></div>
+                    <div className="flex justify-between"><span className="text-gray-500">Qtd de beijos pendentes:</span> <span className="text-white font-bold">47 (Mínimo)</span></div>
+                    <div className="flex justify-between"><span className="text-gray-500">Abraços obrigatórios:</span> <span className="text-white font-bold">∞</span></div>
+                    <div className="flex justify-between"><span className="text-gray-500">Chance de dar certo:</span> <span className="text-green-400 font-bold">100%</span></div>
+                    <div className="pt-6 mt-6 border-t border-white/10 flex justify-between items-center">
+                      <span className="text-gray-500">Status do Dev:</span> 
+                      <span className="bg-rose-900 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-[0_0_15px_rgba(244,63,94,0.6)]">Completamente Apaixonada.</span>
+                    </div>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </React.Fragment>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
